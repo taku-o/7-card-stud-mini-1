@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>7スタッドポーカー</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #1a5c2e;
+      color: #fff;
+      font-family: 'Helvetica Neue', Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+
+    h1 {
+      font-size: 1.8rem;
+      margin-bottom: 20px;
+      text-shadow: 1px 1px 3px #000;
+      letter-spacing: 2px;
+    }
+
+    .game-area {
+      width: 100%;
+      max-width: 860px;
+    }
+
+    .player-section {
+      background: rgba(0,0,0,0.35);
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 14px;
+    }
+
+    .player-label {
+      font-size: 0.85rem;
+      font-weight: bold;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #ffd700;
+      margin-bottom: 10px;
+    }
+
+    .cards {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .card {
+      width: 60px;
+      height: 88px;
+      border-radius: 7px;
+      background: #fff;
+      color: #111;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      font-weight: bold;
+      box-shadow: 2px 2px 6px rgba(0,0,0,0.5);
+      position: relative;
+      user-select: none;
+      transition: transform 0.15s;
+    }
+
+    .card.red { color: #d00; }
+
+    .card.facedown {
+      background: repeating-linear-gradient(
+        45deg,
+        #1a3f8c,
+        #1a3f8c 6px,
+        #2255bb 6px,
+        #2255bb 12px
+      );
+      color: transparent;
+    }
+
+    .card.facedown::after {
+      content: '🂠';
+      font-size: 2.2rem;
+      color: rgba(255,255,255,0.3);
+    }
+
+    .card-rank {
+      font-size: 1.1rem;
+      line-height: 1;
+    }
+    .card-suit {
+      font-size: 1.2rem;
+      line-height: 1;
+    }
+
+    .card-slot {
+      width: 60px;
+      height: 88px;
+      border-radius: 7px;
+      border: 2px dashed rgba(255,255,255,0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255,255,255,0.15);
+      font-size: 0.7rem;
+    }
+
+    .info-bar {
+      background: rgba(0,0,0,0.3);
+      border-radius: 10px;
+      padding: 12px 20px;
+      margin-bottom: 14px;
+      font-size: 0.95rem;
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+    }
+
+    .result-box {
+      background: rgba(0,0,0,0.5);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 14px;
+      text-align: center;
+    }
+
+    .result-winner {
+      font-size: 1.6rem;
+      font-weight: bold;
+      color: #ffd700;
+      margin-bottom: 8px;
+    }
+
+    .result-hands {
+      font-size: 0.9rem;
+      color: #ccc;
+      line-height: 1.8;
+    }
+
+    .best-cards .card {
+      outline: 3px solid #ffd700;
+    }
+
+    .controls {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin-top: 6px;
+    }
+
+    button {
+      padding: 12px 32px;
+      font-size: 1rem;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: transform 0.1s, opacity 0.1s;
+    }
+
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.4; cursor: default; }
+
+    #btn-next {
+      background: #ffd700;
+      color: #333;
+    }
+
+    #btn-showdown {
+      background: #e05a00;
+      color: #fff;
+    }
+
+    #btn-new-game {
+      background: #27ae60;
+      color: #fff;
+    }
+
+    .street-label {
+      font-size: 0.75rem;
+      color: rgba(255,255,255,0.5);
+      margin-bottom: 4px;
+    }
+
+    .hand-name {
+      font-size: 0.8rem;
+      color: #adf;
+      margin-top: 4px;
+      min-height: 18px;
+    }
+  </style>
+</head>
+<body>
+  <h1>♠ 7スタッド ポーカー ♣</h1>
+
+  <div class="game-area">
+    <div class="player-section" id="section-cpu">
+      <div class="player-label">CPU</div>
+      <div class="cards" id="cards-cpu"></div>
+      <div class="hand-name" id="hand-cpu"></div>
+    </div>
+
+    <div class="info-bar" id="info-bar">ゲームを開始してください。</div>
+
+    <div class="player-section" id="section-player">
+      <div class="player-label">あなた</div>
+      <div class="cards" id="cards-player"></div>
+      <div class="hand-name" id="hand-player"></div>
+    </div>
+
+    <div class="result-box" id="result-box" style="display:none;"></div>
+
+    <div class="controls">
+      <button id="btn-next" onclick="nextStreet()">次へ &rarr;</button>
+      <button id="btn-showdown" onclick="doShowdown()" style="display:none;">ショーダウン</button>
+      <button id="btn-new-game" onclick="newGame()">新しいゲーム</button>
+    </div>
+  </div>
+
+<script>
+// ===================== カード定義 =====================
+const SUITS = ['♠','♥','♦','♣'];
+const RANKS = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+const RANK_VAL = {};
+RANKS.forEach((r,i) => RANK_VAL[r] = i + 2);
+
+function makeDeck() {
+  const deck = [];
+  for (const s of SUITS)
+    for (const r of RANKS)
+      deck.push({ suit: s, rank: r, value: RANK_VAL[r] });
+  return deck;
+}
+
+function shuffle(deck) {
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
+// ===================== ゲーム状態 =====================
+let deck, playerCards, cpuCards, street, phase;
+// street: 0=not started, 1=3rd, 2=4th, 3=5th, 4=6th, 5=7th(done), 6=showdown
+
+// card structure: { suit, rank, value, facedown: bool }
+
+function newGame() {
+  deck = shuffle(makeDeck());
+  playerCards = [];
+  cpuCards = [];
+  street = 0;
+  phase = 'playing';
+
+  document.getElementById('result-box').style.display = 'none';
+  document.getElementById('hand-player').textContent = '';
+  document.getElementById('hand-cpu').textContent = '';
+  document.getElementById('btn-next').style.display = '';
+  document.getElementById('btn-showdown').style.display = 'none';
+  document.getElementById('btn-next').disabled = false;
+
+  setInfo('「次へ」を押してカードを配ります。');
+  renderCards();
+}
+
+function deal(facedown = false) {
+  const c = deck.pop();
+  c.facedown = facedown;
+  return c;
+}
+
+function nextStreet() {
+  street++;
+
+  if (street === 1) {
+    // 3rdストリート: 伏せ2枚 + 表1枚
+    playerCards.push(deal(true), deal(true), deal(false));
+    cpuCards.push(deal(true), deal(true), deal(false));
+    setInfo('3rdストリート：伏せ札2枚、表札1枚が配られました。');
+  } else if (street === 2) {
+    playerCards.push(deal(false));
+    cpuCards.push(deal(false));
+    setInfo('4thストリート：表札が1枚追加されました。');
+  } else if (street === 3) {
+    playerCards.push(deal(false));
+    cpuCards.push(deal(false));
+    setInfo('5thストリート：表札が1枚追加されました。');
+  } else if (street === 4) {
+    playerCards.push(deal(false));
+    cpuCards.push(deal(false));
+    setInfo('6thストリート：表札が1枚追加されました。');
+  } else if (street === 5) {
+    // 7thストリート: 伏せ1枚
+    playerCards.push(deal(true));
+    cpuCards.push(deal(true));
+    setInfo('7thストリート（リバー）：最後のカードが配られました。ショーダウンへ進みましょう。');
+    document.getElementById('btn-next').style.display = 'none';
+    document.getElementById('btn-showdown').style.display = '';
+  }
+
+  renderCards();
+  if (street < 5) {
+    setInfo(document.getElementById('info-bar').textContent);
+  }
+}
+
+function doShowdown() {
+  // 全カード公開
+  for (const c of playerCards) c.facedown = false;
+  for (const c of cpuCards) c.facedown = false;
+
+  const playerResult = bestHand(playerCards);
+  const cpuResult = bestHand(cpuCards);
+
+  renderCards(playerResult.indices, cpuResult.indices);
+
+  document.getElementById('hand-player').textContent = '手役：' + playerResult.name;
+  document.getElementById('hand-cpu').textContent = '手役：' + cpuResult.name;
+
+  const cmp = compareHands(playerResult, cpuResult);
+  let winnerText;
+  if (cmp > 0) winnerText = '🎉 あなたの勝ち！';
+  else if (cmp < 0) winnerText = '😞 CPUの勝ち';
+  else winnerText = '🤝 引き分け';
+
+  const resultBox = document.getElementById('result-box');
+  resultBox.style.display = '';
+  resultBox.innerHTML = `
+    <div class="result-winner">${winnerText}</div>
+    <div class="result-hands">
+      あなた：${playerResult.name}<br>
+      CPU：${cpuResult.name}
+    </div>
+  `;
+
+  document.getElementById('btn-showdown').style.display = 'none';
+  setInfo('ショーダウン！全カードを公開します。');
+}
+
+function setInfo(msg) {
+  document.getElementById('info-bar').textContent = msg;
+}
+
+// ===================== カード描画 =====================
+function renderCards(playerBest = [], cpuBest = []) {
+  renderHand('cards-player', playerCards, playerBest, false);
+  renderHand('cards-cpu', cpuCards, cpuBest, street < 5);
+}
+
+function renderHand(containerId, cards, bestIndices, hideFacedown) {
+  const container = document.getElementById(containerId);
+  container.innerHTML = '';
+  const slots = 7;
+  for (let i = 0; i < slots; i++) {
+    if (i >= cards.length) {
+      const slot = document.createElement('div');
+      slot.className = 'card-slot';
+      container.appendChild(slot);
+      continue;
+    }
+    const c = cards[i];
+    const el = document.createElement('div');
+    const isBest = bestIndices.includes(i);
+    el.className = 'card' + (isBest ? ' best-cards' : '');
+    if (c.facedown || hideFacedown) {
+      el.classList.add('facedown');
+    } else {
+      const isRed = c.suit === '♥' || c.suit === '♦';
+      if (isRed) el.classList.add('red');
+      el.innerHTML = `<span class="card-rank">${c.rank}</span><span class="card-suit">${c.suit}</span>`;
+    }
+    container.appendChild(el);
+  }
+}
+
+// ===================== ハンド評価 =====================
+function bestHand(cards) {
+  // 7枚からCr5で最強の5枚を選ぶ
+  const combos = combinations(cards, 5);
+  let best = null;
+  for (const combo of combos) {
+    const h = evaluateHand(combo);
+    if (!best || compareHands(h, best) > 0) {
+      best = h;
+      best.cards = combo;
+      best.indices = combo.map(c => cards.indexOf(c));
+    }
+  }
+  return best;
+}
+
+function combinations(arr, k) {
+  if (k === 0) return [[]];
+  if (arr.length === 0) return [];
+  const [first, ...rest] = arr;
+  const withFirst = combinations(rest, k - 1).map(c => [first, ...c]);
+  const withoutFirst = combinations(rest, k);
+  return [...withFirst, ...withoutFirst];
+}
+
+function evaluateHand(cards5) {
+  const values = cards5.map(c => c.value).sort((a, b) => b - a);
+  const suits = cards5.map(c => c.suit);
+  const isFlush = suits.every(s => s === suits[0]);
+
+  // ストレートチェック（A-2-3-4-5含む）
+  let isStraight = false;
+  let straightHigh = values[0];
+  if (values[0] - values[4] === 4 && new Set(values).size === 5) {
+    isStraight = true;
+  }
+  // A-2-3-4-5（ホイール）
+  if (JSON.stringify(values) === JSON.stringify([14, 5, 4, 3, 2])) {
+    isStraight = true;
+    straightHigh = 5;
+  }
+
+  // カウント
+  const counts = {};
+  for (const v of values) counts[v] = (counts[v] || 0) + 1;
+  const groups = Object.entries(counts).map(([v, c]) => ({ v: +v, c })).sort((a, b) => b.c - a.c || b.v - a.v);
+
+  let rank, tiebreak;
+
+  if (isFlush && isStraight) {
+    rank = straightHigh === 14 ? 9 : 8; // ロイヤル or ストレートフラッシュ
+    tiebreak = [straightHigh];
+    return { rank, tiebreak, name: rank === 9 ? 'ロイヤルフラッシュ' : 'ストレートフラッシュ' };
+  }
+  if (groups[0].c === 4) {
+    rank = 7;
+    tiebreak = [groups[0].v, groups[1].v];
+    return { rank, tiebreak, name: 'フォーカード' };
+  }
+  if (groups[0].c === 3 && groups[1].c === 2) {
+    rank = 6;
+    tiebreak = [groups[0].v, groups[1].v];
+    return { rank, tiebreak, name: 'フルハウス' };
+  }
+  if (isFlush) {
+    rank = 5;
+    tiebreak = values;
+    return { rank, tiebreak, name: 'フラッシュ' };
+  }
+  if (isStraight) {
+    rank = 4;
+    tiebreak = [straightHigh];
+    return { rank, tiebreak, name: 'ストレート' };
+  }
+  if (groups[0].c === 3) {
+    rank = 3;
+    tiebreak = [groups[0].v, ...groups.slice(1).map(g => g.v)];
+    return { rank, tiebreak, name: 'スリーカード' };
+  }
+  if (groups[0].c === 2 && groups[1].c === 2) {
+    rank = 2;
+    tiebreak = [Math.max(groups[0].v, groups[1].v), Math.min(groups[0].v, groups[1].v), groups[2].v];
+    return { rank, tiebreak, name: 'ツーペア' };
+  }
+  if (groups[0].c === 2) {
+    rank = 1;
+    tiebreak = [groups[0].v, ...groups.slice(1).map(g => g.v)];
+    return { rank, tiebreak, name: 'ワンペア' };
+  }
+  rank = 0;
+  tiebreak = values;
+  return { rank, tiebreak, name: 'ハイカード' };
+}
+
+function compareHands(a, b) {
+  if (a.rank !== b.rank) return a.rank - b.rank;
+  for (let i = 0; i < Math.min(a.tiebreak.length, b.tiebreak.length); i++) {
+    if (a.tiebreak[i] !== b.tiebreak[i]) return a.tiebreak[i] - b.tiebreak[i];
+  }
+  return 0;
+}
+
+// ===================== 起動 =====================
+newGame();
+</script>
+</body>
+</html>
